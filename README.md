@@ -1,129 +1,88 @@
 # Beyond Bought-Together
 
-Actionable cross-sell versus popularity in grocery baskets. A semester project for CSCI 5502 Data Mining at the University of Colorado Boulder.
+Actionable cross-sell versus popularity in grocery baskets. Final project for CSCI 5502 Data Mining, University of Colorado Boulder.
 
-**Website:** https://bhav06-10.github.io/Beyond-Bought-Together-Actionable-Cross-sell-vs.-Popularity-in-Grocery-Baskets/
+- **Website:** https://bhav06-10.github.io/Beyond-Bought-Together-Actionable-Cross-sell-vs.-Popularity-in-Grocery-Baskets/
+- **Final report (ACM format):** [`reports/final_report.pdf`](reports/final_report.pdf), LaTeX source in [`reports/latex/`](reports/latex/)
+- **Team:** Bhaveeasheshwar Eswaran, Raghavendra Kumaran
 
-## Team
+## What the project does
 
-- Bhaveeasheshwar Eswaran (Bhaveeash)
-- Raghavendra Kumaran (Raghav)
+"Frequently bought together" lists rank pairs by co-occurrence, which mostly rediscovers staples and mixes up scheduled replenishment with genuine cross-sell. We route every frequent pair to a **bundle**, a **timed reminder**, or **no action**, and test each route on data the models never saw.
 
-## Project goal
+| RQ | Question | Answer |
+| --- | --- | --- |
+| RQ1 | Which measure ranks pairs honestly? | Lift gets the sign wrong for 60% of positive pairs half a year later; EBGM 17%, swap-null strength 19% |
+| RQ2 (primary) | Does a chance-aware ranking find real cross-sell? | Cross-sell Recall@10: popularity 20.8%, FP-Growth 27.7%, null-calibrated naive Bayes 29.9%, LambdaMART hybrid 31.5%; replicates on Instacart (29.0% vs 35.3%); holds every test month and after discounting predictable purchases |
+| RQ3 | Which associations will last? | Fragile rules are predictable: PR-AUC 0.61 vs 0.24 baseline |
+| RQ4 | Bundle or reminder? | Timing ranks who is due (C-index 0.66 vs 0.48) but not the exact day; trip order adds nothing beyond taste |
+| Deliverable | Routed table | 1,835 bundle pairs, 81% still above chance next quarter vs 56% for top co-occurrence pairs; 73 reminder categories |
 
-Grocery recommendations ranked by raw co-occurrence resurface staples and blur the line between scheduled replenishment and genuine cross-sell, which wastes scarce recommendation slots and nudges. This project separates actionable cross-sell from popularity and from replenishment, and routes each association to the intervention it warrants, whether that is a bundle, a timed reminder, a next-trip nudge, or nothing at all.
-
-## Research questions
-
-Revised in Milestone 2 after the data audit. RQ2 is the primary question.
-
-1. How much of a frequency-ranked "frequently bought together" list survives a chance baseline that holds basket size and item popularity fixed, and how badly does lift mislead?
-2. Which associations are actionable cross-sell, meaning they beat chance, the paired item is not a near-universal staple, and they ideally cross departments, as opposed to popularity-driven co-occurrence?
-3. How many household and category purchase histories follow a regular cycle beyond the household's own shopping rhythm, and what share of purchase volume do they cover?
-4. Is cross-visit co-purchase driven by sequence (A now, B on the next trip) or by household taste (the same households buy both at any time)?
-5. Which associations flagged as actionable in January to June 2017 still hold in July to December?
-
-## Data
-
-The project uses three public sources. Full provenance, licences and download steps are in [`data/README.md`](data/README.md).
-
-| Source | One row is | Size | Used for |
-| --- | --- | --- | --- |
-| [Kaggle Groceries](https://www.kaggle.com/datasets/heeraldedhia/groceries-dataset) (Heeral Dedhia) | One item on a member's shopping day | 38,765 rows, 3,898 members, 167 items, labelled 2014 to 2015 | Provenance audit, and a control |
-| [arules Groceries](https://search.r-project.org/CRAN/refmans/arules/html/Groceries.html) (Hahsler, Hornik, and Reutterer, 2006) | One till receipt | 9,835 receipts, 169 categories, 30 days | RQ1 and RQ2 |
-| [The Complete Journey](https://cran.r-project.org/web/packages/completejourney/vignettes/completejourney.html) (84.51°) | One product line in a household's trip | 1.47 million lines, 2,469 households, all of 2017 | RQ1 to RQ5 |
-
-Our Milestone 2 audit found that the Kaggle file is the arules receipts with member numbers and dates that behave like random labels. It is kept as a control, and the customer and time questions use The Complete Journey.
-
-Raw and processed data are never committed. `make data` downloads the two automatic sources and checks every file's MD5 hash against `config.yaml`. The Kaggle CSV has to be downloaded by hand into `data/raw/`.
-
-## Reproduce Milestone 2
+## Reproduce everything
 
 ```bash
 git clone https://github.com/bhav06-10/Beyond-Bought-Together-Actionable-Cross-sell-vs.-Popularity-in-Grocery-Baskets.git
 cd Beyond-Bought-Together-Actionable-Cross-sell-vs.-Popularity-in-Grocery-Baskets
-python -m venv .venv && source .venv/bin/activate      # Python 3.13
+python -m venv .venv && source .venv/bin/activate      # Python 3.13 (or: conda env create -f environment.yml)
 pip install -r requirements.txt
-# put Groceries_dataset.csv in data/raw/ (see data/README.md), then:
-make all
+# put Groceries_dataset.csv in data/raw/ (see data/README.md); everything else downloads itself
+make all        # = make m2 (about 5 min) + make m3 (about 40 min)
 ```
 
-`make all` runs these steps in order:
+`make all` downloads and hash-checks the data, then runs every step below in order. Seeds, split dates and hyperparameter grids are in `config.yaml`; every headline number is written to `reports/numbers.json`, every table to `reports/tables/`, every figure to `figures/`. The Instacart and Carbo-Loading checks need a manual download (see `data/README.md`) and skip cleanly without it. `make tidy` removes generated outputs.
 
-| Step | Command | Script | Writes |
+**The final analysis pipeline is `src/` plus `src/m3/step01` to `step18`, run by the `Makefile`.** There are no notebooks.
+
+### Which script produces which result
+
+| Result (report / website) | Make target | Script | Output |
 | --- | --- | --- | --- |
-| Download and hash check | `make data` | `src/acquire.py` | `data/raw/*`, `data/manifest.yaml` |
-| Clean and build line tables | `make clean_data` | `src/clean.py` | `data/processed/*_lines.csv.gz`, `reports/tables/cleaning_log.csv` |
-| Provenance audit of the Kaggle file | `make audit` | `src/audit.py` | Figures 1 and 2 |
-| Same-basket structure, RQ1 and RQ2 | `make pairs` | `src/pairs.py` | Figures 3 to 5, `reports/tables/rq2_candidates_*.csv` |
-| Time structure, RQ3 to RQ5 | `make temporal` | `src/temporal.py` | Figures 6 to 8, `reports/tables/rq3_*.csv`, `reports/tables/rq4_next_visit.csv` |
+| Data download and hash check | `make data` | `src/acquire.py` | `data/raw/`, `data/manifest.yaml` |
+| Cleaning, line tables | `make clean_data` | `src/clean.py` | `reports/tables/cleaning_log.csv` |
+| Provenance audit of the Kaggle file | `make audit` | `src/audit.py` | fig 1, 2 |
+| Chance baseline, popularity vs strength (EDA) | `make pairs` | `src/pairs.py` | fig 3, 4, 5 |
+| Repurchase, next visit, stability (EDA) | `make temporal` | `src/temporal.py` | fig 6, 7, 8 |
+| Companion tables, features, query sets | `make m3_data` | `step01` to `step03` | `data/processed/m3/` |
+| RQ2 baselines, tuning, LambdaMART, final test | `make m3_rq2` | `step04` to `step07` | fig 9, `m3_rq2_test.csv`, `m3_rq2_pairwise.csv` |
+| RQ2 placebo and arules cross-check | `make m3_rq2` | `step08_crosscheck.py` | fig 10 |
+| Rule redundancy and obviousness | `make m3_rq2` | `step17_rule_redundancy.py` | `m3_rq2_rule_redundancy.csv` |
+| RQ1 pair measures (+ Carbo-Loading) | `make m3_rq1` | `step09_rq1_measures.py` | fig 11, `m3_rq1_measures.csv` |
+| RQ3 fragile rules | `make m3_rq5` | `step10_rq5_reliability.py` | fig 12 |
+| Promotions check | `make m3_promo` | `step11_promotions.py` | fig 13 |
+| RQ4 repurchase timing | `make m3_rq3` | `step12_rq3_survival.py` | fig 14 |
+| RQ4 sequence vs taste | `make m3_rq4` | `step13_rq4_sequence.py` | fig 15 |
+| Errors, subgroups, SHAP | `make m3_errors` | `step14_errors.py` | fig 16, `m3_err_*.csv` |
+| Instacart and Carbo-Loading validation | `make m3_external` | `step15_external.py` | fig 18 |
+| Routed table | `make m3_routing` | `step16_routing.py` | fig 17, `m3_routed_*.csv` |
+| Incremental hits, month-by-month test | `make m4_robustness` | `step18_robustness.py` | fig 19, `m4_*.csv` |
 
-Every headline number in the report and on the website is saved to `reports/numbers.json`. A full run takes about five minutes on a laptop. Random steps use the seed in `config.yaml`, so results repeat exactly. `make tidy` removes all generated outputs.
+Note on naming: the scripts keep their Milestone 3 file names. In the final report, "RQ3 which associations will last" is `step10_rq5_reliability.py`, and "RQ4 bundle or reminder" combines `step12_rq3_survival.py` and `step13_rq4_sequence.py`.
 
-## Milestone 3: modeling and evaluation
+## Data
 
-Every model is fitted on the past and scored on the future: statistics come from January to June 2017, settings are tuned on July to September, and the final test on October to December is run once, after refitting on January to September with the settings frozen. Each task is its own script in `src/m3/`, and `make m3` runs them in order (about 40 minutes on a laptop, after `make m2`).
+| Source | Size | Used for | Redistributed here? |
+| --- | --- | --- | --- |
+| The Complete Journey (84.51°, R package `completejourney`, CC0) | 1.47M lines, 2,469 households, 2017 | All RQs | No, downloaded by `make data` |
+| arules Groceries (Hahsler et al., 2006) | 9,835 receipts, 30 days | RQ1, RQ2 cross-check | No, downloaded by `make data` |
+| Kaggle Groceries (Heeral Dedhia) | 38,765 rows | Provenance audit, placebo | No, manual download |
+| Instacart 2017 | 20,000 sampled users | RQ2, RQ4 replication | No, manual download |
+| dunnhumby Carbo-Loading | 4 categories | RQ1 known complements | No, manual download |
 
-### Which data-mining method answers which question
-
-| RQ | Question in M3 | Task type | Baseline | Candidate methods | Headline metric | Script |
-| --- | --- | --- | --- | --- | --- | --- |
-| RQ2 (primary) | Which method recommends real cross-sell in future baskets? | Ranking (basket completion) | B0 popularity; B1 household frequency | C1 FP-Growth association rules; C2 null-calibrated strength; C3 LightGBM LambdaMART hybrid | Recall@10 on targets new to the household and not staples; rule redundancy and obviousness | `step04` to `step08`, `step17` |
-| RQ1 | Which pair measure predicts next-half strength? | Regression and calibration over pairs | First-half lift | M2 swap-null shrunk strength; DuMouchel's Gamma-Poisson Shrinker (EBGM) | MAE of the next-half log ratio; sign-error rate | `step09_rq1_measures.py` |
-| RQ5 | Which above-chance rules fail next quarter? | Binary classification | Every rule survives | L2 logistic regression; LightGBM classifier | PR-AUC for the failing class | `step10_rq5_reliability.py` |
-| Actionability | Do predicted complements respond when the lead item is promoted? | Observational causal check | Matched no-association control pairs | Two-way fixed-effects linear probability model per pair | Complement minus control effect | `step11_promotions.py` |
-| RQ3 | When will a household rebuy a category? | Time-to-event forecasting | Household's own median gap | Discrete-time hazard: logistic and LightGBM | Concordance index; integrated Brier score; reminders within 7 days | `step12_rq3_survival.py` |
-| RQ4 | Does trip order add anything beyond household taste? | Ranking (next trip) and clustering | Household frequency (taste) | First-order Markov chain; NMF shopping missions; taste + Markov | Recall@10 gain from adding sequence; mission stability | `step13_rq4_sequence.py` |
-
-Shared pieces: `m3lib.py` (periods, swap-randomized pair statistics, EBGM, bootstrap), `features.py` (past-only features), `harness.py` (queries and metrics), `rq2lib.py` (the five RQ2 models). Supporting steps: `step01_data.py` (companion tables), `step02_features.py`, `step03_harness.py`, `step14_errors.py` (errors, subgroups, coupons, SHAP, exemplars), `step15_external.py` (Instacart replication of RQ2 and RQ3, and figure 18 with the Carbo-Loading check from step 9), `step16_routing.py` (the routed table), `step17_rule_redundancy.py` (support, confidence, lift, redundancy and obviousness of the C1 rules).
-
-### Reproduce Milestone 3
-
-```bash
-make m2      # Milestone 2 pipeline, builds data/processed
-make m3      # every Milestone 3 step; tables in reports/tables/m3_*.csv, figures 9 to 18
-```
-
-Seeds, split dates and every hyperparameter grid are in the `m3:` block of `config.yaml`. Headline numbers are written to `reports/numbers.json` under keys starting with `m3_`. The Instacart and Carbo-Loading checks need a manual download (see `data/README.md`) and skip cleanly without it.
-
-### Outside validation
-
-| Check | Data | Result |
-| --- | --- | --- |
-| RQ2 replication, cross-sell Recall@10 | Instacart, 20,000 users, 134 aisles | B0 29.0%, B1 29.0%, C1 35.1%, C2 35.3% (C2 vs B0 +5.6 to +7.1 points; C1 and C2 tied; C3 not rerun) |
-| RQ3 replication, aisle in next order | Instacart, 169,614 user-aisle histories | Regular and due 61% vs 35% for neither; timing AUC 0.70 vs 0.65 for frequency alone |
-| Direction in the cart | Instacart add-to-cart order | 394 of 1,493 above-chance pairs have a clear order (FDR 5%); read as app flow, not cause |
-| RQ1 known complements | dunnhumby Carbo-Loading | AUC lift 0.85, M2 strength 0.87, EBGM 0.87; top-20 complement share 90% / 100% / 100% |
+Full provenance, terms and expected file paths: [`data/README.md`](data/README.md). The repository contains no raw data, credentials, or household-level rows; tables under `reports/tables/` are aggregates at category or pair level.
 
 ## Repository structure
 
 ```
-README.md
-requirements.txt    pinned Python dependencies
-config.yaml         paths, seed, and thresholds (all paths relative)
-Makefile            one command per pipeline stage
-.gitignore          keeps data/raw/ and data/processed/ out of git
-data/               README.md (provenance and download steps), label_map.csv, manifest.yaml
-src/                pipeline code; common.py and lib.py are shared helpers
-src/m3/             Milestone 3 modeling and evaluation, one script per step
-figures/            figures generated by make all
-reports/            milestone2_report.pdf and .docx, numbers.json, tables/
+README.md, requirements.txt, environment.yml, config.yaml, Makefile
+data/               README.md (provenance, download steps, paths), label_map.csv, manifest.yaml
+src/                Milestone 2 pipeline: acquire, clean, audit, pairs, temporal (+ shared helpers)
+src/m3/             modeling and evaluation, one script per step (step01 to step18)
+figures/            figures 1 to 19, generated by make all
+reports/            final_report.pdf, latex/ (report source), numbers.json, tables/
+reports/archive/    earlier milestone reports and the Milestone 3 rubric checklist
 docs/               the project website (GitHub Pages)
-docs/figures/       images used by the website
 ```
-
-## Milestone 2 report
-
-The full write-up covers data provenance, the data dictionary, reproducible cleaning, quality assessment, and the exploratory analysis: [`reports/milestone2_report.pdf`](reports/milestone2_report.pdf) (also as [Word](reports/milestone2_report.docx)). A shorter version is in the Data and Exploration section of the website.
-
-## Milestone roadmap
-
-- Milestone 0: project idea and framing, approved.
-- Milestone 1: framing, research questions, team, website, and repository setup.
-- Milestone 2: data acquisition, provenance audit, reproducible cleaning, quality assessment, and exploratory analysis.
-- Milestone 3: modeling and evaluation with time-respecting validation, baselines and candidate methods for every research question, error analysis and the routed table. This is the current milestone.
-- Later milestones: association strength and the popularity split, replenishment and sequential analysis, temporal validation, and the final routed rule set.
 
 ## Data use and privacy
 
-Do not commit credentials, raw data, or anything that could re-identify a member or household. IDs appear only in processed files on your own machine. Results are reported only at the aggregate rule level.
+Do not commit credentials, raw data, or anything that could re-identify a household. Household IDs appear only in processed files on your own machine, and results are reported only at the aggregate category or pair level.

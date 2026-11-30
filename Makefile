@@ -1,7 +1,7 @@
 # Run from the repository root.  `make all` rebuilds every table and figure from the raw files.
 PY := python
 M3 := cd src/m3 && $(PY)
-.PHONY: all data clean_data audit pairs temporal m2 m3 m3_data m3_rq2 m3_rq1 m3_rq5 m3_promo m3_rq3 m3_rq4 m3_errors m3_external m3_routing tidy
+.PHONY: all data clean_data audit pairs temporal m2 m3 m3_data m3_rq2 m3_rq1 m3_rq5 m3_promo m3_rq3 m3_rq4 m3_errors m3_external m3_routing m4_robustness tidy
 
 all: m2 m3
 m2: data clean_data audit pairs temporal
@@ -18,7 +18,7 @@ temporal:    ## repurchase, next visit, stability, RQ3-RQ5 (figures 6-8)
 	cd src && $(PY) temporal.py
 
 # ---------------- Milestone 3: modeling and evaluation (needs `make m2` first) ----------------
-m3: m3_data m3_rq2 m3_rq1 m3_rq5 m3_promo m3_rq3 m3_rq4 m3_errors m3_external m3_routing
+m3: m3_data m3_rq2 m3_rq1 m3_rq5 m3_promo m3_rq3 m3_rq4 m3_errors m3_external m3_routing m4_robustness
 
 m3_data:     ## steps 1-3: companion tables, past-only features, query sets
 	$(M3) step01_data.py
@@ -50,3 +50,6 @@ m3_routing:  ## step 16: the routed table
 
 tidy:        ## remove generated outputs (raw downloads are kept)
 	rm -rf data/processed figures/*.png reports/tables/*.csv reports/numbers.json
+
+m4_robustness:  ## step 18 (Milestone 4): incremental hits and month-by-month test windows (figure 19)
+	$(M3) step18_robustness.py
