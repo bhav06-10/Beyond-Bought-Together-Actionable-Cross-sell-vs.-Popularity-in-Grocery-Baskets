@@ -1,0 +1,281 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{booktabs}
+\usepackage{xspace}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+% ---- numbers from step 18 (filled from reports/numbers.json) ----
+\input{m4numbers}
+
+\newcommand{\CJ}{Complete Journey\xspace}
+
+\begin{document}
+
+\title{Beyond Bought-Together: Actionable Cross-Sell versus Popularity in Grocery Baskets}
+\subtitle{CSCI 5502 Data Mining, Final Project Report}
+
+\author{Bhaveeasheshwar Eswaran}
+\affiliation{\institution{University of Colorado Boulder}\city{Boulder}\state{Colorado}\country{USA}}
+\author{Raghavendra Kumaran}
+\affiliation{\institution{University of Colorado Boulder}\city{Boulder}\state{Colorado}\country{USA}}
+
+\begin{abstract}
+``Frequently bought together'' lists rank product pairs by co-occurrence, which mostly rediscovers staples and mixes up two behaviours that need different responses: scheduled replenishment and genuine cross-sell. We ask which grocery associations deserve a limited recommendation slot, and what kind. We first audit the popular Kaggle Groceries file and show that its member identifiers and dates behave like random labels, so we answer the questions on 2,467 households and 140,757 baskets from 84.51\textdegree's Complete Journey, with real receipts, Instacart and dunnhumby Carbo-Loading as outside checks. Every model is fitted on January--June 2017, tuned on July--September and tested once on October--December under a cross-sell protocol in which popularity is the signal-free reference. Lift calls the wrong sign for 60\% of pairs one half-year later, against 17\% for an empirical-Bayes measure. On categories new to a household, a null-calibrated naive Bayes recommender and a LambdaMART hybrid raise Recall@10 from 20.8\% (popularity) to 29.9\% and 31.5\%, and association beats popularity by about six points on Instacart with untouched settings. The gains hold in each test month and survive discounting purchases a household would make anyway. Combining the measures with a fragile-rule classifier and repurchase timing gives a routed table of 1,835 bundle pairs, 81\% of which still beat chance in the held-out quarter against 56\% for the top co-occurrence pairs. The evidence supports better targeting of offline recommendations, not proven sales lift.
+\end{abstract}
+
+\keywords{association rules, market basket analysis, interestingness measures, swap randomization, empirical Bayes, recommender evaluation, repurchase timing}
+
+\maketitle
+
+% =====================================================================================
+\section{Introduction}
+A grocery retailer has only a few chances to influence a shopper: an endcap, a ``frequently bought together'' slot, one email before attention runs out. Most systems fill those slots by ranking pairs on how often they appear together. That ranking is dominated by staples. Bread and milk share thousands of baskets because almost everyone buys both, not because one pulls in the other, so recommending milk to a bread buyer changes nothing. Frequency also blurs two behaviours. Some categories are bought on a schedule (detergent every five weeks), and deserve a timed reminder. Others genuinely go together (pasta and sauce), and deserve a bundle. A system that cannot tell them apart reminds people about what it should bundle and bundles what it should remind about.
+
+\textbf{Decision and stakeholders.} The decision we support is practical: given a fixed budget of slots and nudges, which associations earn one and which kind of nudge should each get? Category managers need pairs worth placing together, CRM teams need replenishment routed to reminders and cross-sell to bundle offers, and shoppers are served by relevant suggestions and harmed by obvious ones that teach them to ignore recommendations.
+
+\textbf{Research questions.} We organise the project as one argument in four questions, with RQ2 primary:
+\begin{description}
+\item[RQ1] \emph{Which measure ranks pairs honestly?} How often does lift call a pair associated when it is not above chance in later data, and do shrunk, chance-calibrated measures do better?
+\item[RQ2] \emph{Does a chance-aware ranking find real cross-sell?} On categories new to a household and not staples, do association-based recommenders beat popularity and the household's own history?
+\item[RQ3] \emph{Which associations will last?} Can we predict which above-chance rules fail in the next quarter?
+\item[RQ4] \emph{Bundle or reminder?} Which categories follow a household-specific cycle, can timing models predict the next purchase, and does trip-to-trip sequence add anything beyond household taste?
+\end{description}
+
+\textbf{Contributions.} (1) A provenance audit showing that a widely used Kaggle grocery file is a relabelled copy of the 30-day arules receipts with random member identifiers and dates, which we then use as a placebo. (2) A leak-free basket-completion harness with a \emph{cross-sell protocol} that makes popularity the signal-free reference, motivated by a failure the placebo exposed. (3) A comparison of five recommenders and three pair measures on a time split with paired household bootstrap, replicated on Instacart and Carbo-Loading. (4) A routed table that assigns every frequent pair to a bundle, a reminder, or no action, validated on a held-out quarter.
+
+% =====================================================================================
+\section{Related Work}
+\textbf{Association mining and its popularity problem.} Association rules \cite{agrawal1993} and the Apriori \cite{agrawal1994} and FP-Growth \cite{han2000} algorithms make frequent pairs cheap to find. Support and confidence over-reward popular items, which motivated lift \cite{brin1997} and the wider family of interestingness measures surveyed by Tan et al.\ \cite{tan2004} and Han et al.\ \cite{han2011}. Lift corrects for base rates but is unstable on thin counts. We follow two lines that address this directly: comparing observed co-occurrence with a swap-randomized null that keeps every basket size and item frequency fixed \cite{gionis2007}, and empirical-Bayes shrinkage of observed-to-expected ratios, the Gamma--Poisson Shrinker (EBGM) developed for adverse-event screening \cite{dumouchel1999,dumouchel2001}. Hahsler et al.\ \cite{hahsler2006} showed that many rules found on the arules Groceries data are what a simple independence model generates, and Webb \cite{webb2007} argued for statistically testing patterns rather than thresholding measures. Our RQ1 turns this into a predictive check: which measure best forecasts a pair's strength in later data?
+
+\textbf{Basket completion and next-basket recommendation.} Personalised Markov chains \cite{rendle2010} model trip-to-trip sequence, while frequency-based methods such as TIFU-KNN \cite{hu2020} show that a household's own repeat history is a very strong baseline. Li et al.\ \cite{li2023} separate repeat items from new (``explore'') items and show that much reported progress comes from repeats. We adopt the same split, and add the step that makes the explore comparison fair to popularity (Section~\ref{sec:protocol}). For the learned hybrid we use LambdaMART \cite{burges2010} in LightGBM \cite{ke2017}, with item embeddings from a factorised positive PMI matrix \cite{levy2014}.
+
+\textbf{Beyond accuracy and business value.} Accurate recommendations can still be useless when they predict what users would do anyway \cite{mcnee2006}. Offline hit rates are a weak proxy for business value \cite{jannach2019}, and most clicks on recommendations would have happened without them \cite{sharma2015}. We cannot run an experiment, so we report an incremental-hit variant that discounts predictable purchases, and keep our claims to recommendation quality.
+
+\textbf{The gap.} Prior work either mines better rules or builds better next-basket models. What is usually missing in practice is a split of popularity, replenishment and cross-sell, each tested on held-out time and mapped to the action it deserves. That routing is what this project contributes.
+
+% =====================================================================================
+\section{Data}
+\subsection{Sources and provenance}
+We began with the Kaggle Groceries file \cite{dedhia2020}: 38,765 rows with a member number, a date in 2014--2015 and an item label. An audit in our second milestone showed it cannot support customer or time questions (Figure~\ref{fig:prov}). It shares all 167 labels with the arules Groceries receipts \cite{hahsler2006}, including two labels with the same trailing space, and its item counts track arules with log-correlation 0.994. Its member and date fields behave like random labels: the number of members who buy the same item twice is 2,919 against 2,930 $\pm$ 44 under shuffling, with no weekday pattern ($p=0.70$) and visit gaps indistinguishable from random dates ($p=0.92$). We therefore keep the file only as a negative control and use four other sources (Table~\ref{tab:data}).
+
+\begin{table}[t]
+\caption{Data sources and their roles.}\label{tab:data}
+\small
+\begin{tabular}{@{}p{2.05cm}p{2.9cm}p{2.6cm}@{}}
+\toprule
+Source & Size & Used for\\
+\midrule
+\CJ (84.51\textdegree) \cite{cj2017} & 1.47M lines, 2,469 households, 2017, 433 stores & All RQs; main test\\
+arules Groceries \cite{hahsler2006} & 9,835 receipts, 169 categories, 30 days & RQ1, RQ2 cross-check\\
+Kaggle Groceries \cite{dedhia2020} & 38,765 rows, labelled 2014--15 & Audit; placebo\\
+Instacart 2017 \cite{instacart2017} & 20,000 sampled users, 134 aisles & RQ2, RQ4 replication\\
+Carbo-Loading \cite{carbo} & pasta, sauce, pancake mix, syrup brands & RQ1 known complements\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/fig01_provenance_fingerprint.png}
+\caption{Provenance audit. Every Kaggle item appears about 0.89 times as often as in the 30-day arules receipts (log r = 0.994), showing the Kaggle file is a relabelled copy whose member and date fields carry no signal.}
+\label{fig:prov}
+\end{figure}
+
+\subsection{Structure and preparation}
+For \CJ, one row is a product line in a household's trip, with household, store, basket, product, quantity, sales value, discounts, week and timestamp. We map 92,331 products to 295 categories in 15 departments, drop 14 service and non-merchandise departments (fuel lines carry quantities up to 89,638 gallons, not items), and remove 4,836 lines without a product match, leaving 1,437,898 lines, 140,757 baskets and 2,467 households. A basket is one receipt; items are categories, so a basket is a binary vector. Staples are the top 5\% of categories by basket share (15 categories in \CJ, such as soft drinks and fluid milk). Companion tables add 20.9M promotion rows (display and mailer flags per product, store and week), and demographics for 801 households, used only for subgroup evaluation. Every download is hash-checked; the Kaggle file needs 759 duplicate rows and 440 trailing-space labels removed.
+
+\subsection{Key exploration: popularity dominates co-occurrence}
+In \CJ the most common category (soft drinks) is in 28\% of baskets, and the top 5\% of categories account for 28\% of all lines. Testing each of 25,241 frequent pairs against 40 swap-randomized samples (holding basket sizes and category frequencies fixed) with false-discovery control \cite{benjamini1995}, only 18.8\% beat chance. Lift above 1 is a poor guide: 58\% of \CJ pairs with lift above 1 are not above chance (31\% on arules), and none of the 20 most frequent pairs is among the 20 strongest. Figure~\ref{fig:pop} shows the gap on the most frequent pairs. A second finding shaped the questions: next-visit co-purchase almost never beats a shuffle of each household's own trips, so we test sequence against taste (RQ4) rather than mine sequential rules.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig05_popularity_vs_strength.png}
+\caption{The 12 most frequent pairs in each dataset. Lift (open circles) calls almost all of them associated; strength above the swap-randomized chance baseline (filled) shows that pairs such as milk with soft drinks are no more common than popularity predicts.}
+\label{fig:pop}
+\end{figure*}
+
+\subsection{Quality, bias and ethics}
+\CJ households are frequent shoppers of one retailer, not a random sample; categories are coarse; and 2017 is a single year whose last quarter contains the holidays. Demographics cover only 801 households and are self-reported. Household identifiers are pseudonymous but grocery histories can be re-identifying and reveal health, religion or income, so we report only aggregate category-level results and never publish household-level rows. We do not redistribute any data: the repository downloads \CJ (CC0) and arules from public mirrors with hash checks and documents manual download for Kaggle, Instacart and dunnhumby files, whose terms do not allow redistribution. Recommendations that target ``predictable'' households could also steer offers toward heavy shoppers; our subgroup checks (Section~\ref{sec:errors}) look for large gaps but cannot establish fairness.
+
+% =====================================================================================
+\section{Methods}
+\subsection{Shared harness and time split}\label{sec:protocol}
+Every model is fitted on January--June 2017, tuned on July--September, and tested once on October--December after a refit on January--September with frozen settings. Features use only the fit window. For basket completion, every test basket with at least two categories yields one query per category: the category is hidden and the model ranks all categories not already in the basket. This gives 263,004 test queries from 29,452 baskets and 2,294 households. Each hidden category is a \emph{repeat} if the household bought it in the fit window (87\% of queries), otherwise \emph{explore}.
+
+\textbf{The cross-sell protocol.} A naive way to measure cross-sell is to score models only on explore, non-staple targets. Our placebo showed why this is unfair: on such targets any model that merely demotes staples beats an unrestricted popularity list, even on data with no real association. In the cross-sell protocol, for the 32,070 explore non-staple queries every model may only recommend categories that are new to the household and not staples. Popularity then becomes the signal-free reference, and a model wins only by finding real association. Metrics are Recall@10 (one hidden item per query, so equal to hit rate) and NDCG@10, with 95\% intervals from a paired household bootstrap (1,000 resamples) and Holm correction \cite{holm1979} across all pairwise comparisons.
+
+\subsection{Pair measures (RQ1)}
+For each pair we compare observed co-occurrence with expectation. \emph{Lift} is the baseline. \emph{M2 strength} is the observed count over the mean of 30 swap-randomized samples, shrunk toward 1 with a prior of $\alpha \approx 4.5$ pseudo-baskets. \emph{EBGM} fits a two-component Gamma mixture prior to all observed/expected ratios and reports the posterior geometric mean \cite{dumouchel1999}. Each measure is computed on January--June and scored on how well its log value predicts the July--December log ratio for 21,354 pairs: mean absolute error and the sign-error rate (called positive, below chance later).
+
+\subsection{Recommenders (RQ2)}
+\textbf{B0} ranks by overall popularity; \textbf{B1} by the household's own purchase frequency. \textbf{C1} uses FP-Growth rules (support $\geq$ 0.2\%, confidence $\geq$ 5\%, lift $>$ 1; 143,502 rules) scored by maximum confidence over basket items. \textbf{C2} is a null-calibrated naive Bayes: a log-popularity prior plus the sum of log EBGM (or M2 strength) between the candidate and each basket item. \textbf{C3} is a LambdaMART ranker \cite{burges2010,ke2017} over the top 50 candidates from the other models, with features for popularity, household frequency, strength, EBGM, rule confidence, embedding similarity, days since the household last bought the category relative to its usual gap, department overlap and promotion share in that store-week. Coupon discounts and sales value are excluded because they are recorded with the purchase; demographics are reserved for evaluation. Tuning, on July--September only, used small grids for C1 and C2 (support $\times$ confidence; measure $\times$ prior weight $\times$ clipping) and 10 random-search trials with early stopping for C3, selecting on the mean of overall and cross-sell Recall@10. C2 selected EBGM with full prior weight.
+
+\subsection{Reliability (RQ3) and timing (RQ4)}
+\textbf{Fragile rules.} Rules above chance in one quarter are labelled as failing if they are no longer above chance in the next. A logistic regression and LightGBM, trained on January--March $\to$ April--June and tested on July--September $\to$ October--December, predict failure from evidence size, expected count, EBGM, strength, prevalence, cross-department and co-promotion features. The baseline assumes every rule survives. We also mine rules in half the stores and test them in the other half.
+
+\textbf{Repurchase timing.} For 62,374 household--category histories in the test window we compare the household's median gap with discrete-time hazard models \cite{allison1982} (logistic and LightGBM) using elapsed time, regularity, household trip rate and a new consumption-rate feature (pack size relative to the household's usual). Metrics are concordance, integrated Brier score and the share of reminders that land within 7 days of the actual purchase. Regularity is defined against the household's own trip rhythm: a category is regular if its gap variation is lower than for the same purchases placed on random trips of that household.
+
+\textbf{Sequence versus taste.} For next-trip prediction we compare household taste (frequency), a first-order Markov chain over trips, NMF shopping missions \cite{lee1999} and taste plus Markov.
+
+\textbf{Routing.} A pair is routed to a \emph{bundle} if it is above chance (FDR 5\%) in January--September and again in July--September alone, neither category is a staple, and the RQ3 model gives it under a 50\% chance of failing. A category bought by at least 100 households is routed to a \emph{reminder} if at least 15\% of its histories have a gap coefficient of variation of 0.5 or less. Everything else is left alone. October--December is never used to route, only to check. Everything else is left alone.
+
+\subsection{Robustness and outside validation}
+The Kaggle file serves as a placebo (no model should beat popularity), arules receipts as a second store with 5-fold cross-validation, Instacart as a different retailer and channel (each user's last order scored after fitting on earlier orders, with \CJ settings), and Carbo-Loading as a set of known complements (pasta--sauce, pancake mix--syrup) that should outrank cross-meal pairs. For the final version we add two checks on the saved test results, with no refitting. \emph{Incremental hits} weight each hit by $1-p_0(h,i)$, where $p_0$ is the probability that household $h$ puts category $i$ in a basket anyway, estimated on January--September and shrunk toward the category's overall basket share with 5 pseudo-baskets. \emph{Monthly windows} report cross-sell recall separately for October, November and December.
+
+% =====================================================================================
+\section{Results}
+\subsection{RQ1: lift misleads, shrunk measures do not}
+Table~\ref{tab:rq1} and Figure~\ref{fig:rq1} summarise the measure comparison. Lift calls 94\% of pairs positive, and 60\% of those fall below chance in the second half. Both chance-calibrated measures cut the error by three quarters and call far fewer pairs positive (8,195 and 7,591 against 20,083); EBGM makes the fewest sign errors and became the measure inside C2 through tuning. The order is the same on the arules receipts (sign error 43\% for lift against 35\% for strength), where thin counts make every measure noisier. On Carbo-Loading, where pairs are strong and well supported, all measures separate known complements from other pairs (AUC 0.85 for lift, 0.87 for both shrunk measures), and all of the shrunk measures' top 20 pairs are true complements against 18 of 20 for lift: lift's weakness is a long-tail, thin-count problem.
+
+\begin{table}[t]
+\caption{RQ1 on \CJ: predicting next-half pair strength (21,354 pairs).}\label{tab:rq1}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Measure & MAE (log ratio) & Sign error & Top-50 still above chance\\
+\midrule
+Lift (baseline) & 0.89 & 60\% & 94\%\\
+M2 strength & 0.21 & 19\% & 98\%\\
+EBGM & 0.21 & 17\% & 90\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig11_rq1_measures.png}
+\caption{RQ1. First-half measure against second-half strength. Lift spreads pairs across the positive range that later regress to chance; the shrunk measures stay close to what the next half shows.}
+\label{fig:rq1}
+\end{figure*}
+
+\subsection{RQ2: association finds real cross-sell}
+Table~\ref{tab:rq2} and Figure~\ref{fig:rq2} give the test-quarter results. C3 is best on both jobs: it reminds better than the household's own history (+4.1 points on all warm queries) and finds new categories 10.7 points more often than popularity. Among the transparent models, C2 beats standard association rules on cross-sell by 2.2 points while recommending less popular categories. B1 equals popularity under the cross-sell protocol because a household's history says nothing about what it has never bought. All pairwise differences are outside their Holm-corrected 95\% intervals.
+
+\begin{table}[t]
+\caption{RQ2, test quarter (October--December 2017). Recall@10 on all warm queries (open protocol), repeat targets, and under the cross-sell protocol; mean popularity of recommended lists.}\label{tab:rq2}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & All & Repeat & Cross-sell & List pop.\\
+\midrule
+B0 popularity & 28.9 & 32.2 & 20.8 & 0.142\\
+B1 household freq. & 38.9 & 44.8 & 20.8 & 0.103\\
+C1 FP-Growth rules & 33.5 & 37.0 & 27.7 & 0.133\\
+C2 null-cal.\ naive Bayes & 28.1 & 30.3 & 29.9 & 0.093\\
+C3 LambdaMART hybrid & \textbf{43.0} & \textbf{48.6} & \textbf{31.5} & 0.105\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig09_rq2_comparison.png}
+\caption{RQ2 on the test quarter (263,004 queries). Left and middle: Recall@10 with 95\% household-bootstrap intervals on repeat targets and under the cross-sell protocol. Right: models that recommend less popular categories find more cross-sell.}
+\label{fig:rq2}
+\end{figure*}
+
+\textbf{Controls and replication.} The harness behaves as a leak-free harness should. On the Kaggle placebo nothing beats popularity: FP-Growth finds no rules and falls back to popularity (24.1\%), and C2 does worse (19.4\%). On the arules receipts with 5-fold cross-validation, both association models again beat popularity on cross-sell (30.8\% and 29.8\% against 28.2\%). On Instacart (Figure~\ref{fig:ext}), with settings tuned on \CJ, popularity finds the new aisle 29.0\% of the time, FP-Growth 35.1\% and C2 35.3\%, a gain of about six points (C2: +5.6 to +7.1, 95\% user bootstrap). C3 was not rerun because its promotion and store-week features do not exist in Instacart.
+
+\textbf{Incremental hits and monthly windows.} \IncSentence{} \MonthSentence{}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig18_external_validation.png}
+\caption{Outside validation with untouched settings. Left: on Instacart, association beats popularity on new aisles. Middle: an aisle is in the next order 61\% of the time when the user's cycle is regular and the aisle is due, against 35\% when neither holds. Right: on Carbo-Loading all measures recognise known complements.}
+\label{fig:ext}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig19_robustness.png}
+\caption{Robustness of RQ2. Left: Recall@10 before (faded) and after (solid) discounting purchases the household would likely make anyway. Right: cross-sell Recall@10 by test month with 95\% household-bootstrap intervals.}
+\label{fig:rob}
+\end{figure*}
+
+\subsection{RQ3: fragile rules are predictable}
+Of 2,809 above-chance rules in July--September, 24\% fail in October--December. The logistic model reaches PR-AUC 0.61 (ROC-AUC 0.85) against 0.24 for ``every rule survives'', and beats LightGBM (0.54), so we keep the simpler model. Read together (the features are correlated), rules resting on few baskets and a small expected count are the fragile ones, which is what thin evidence should look like. Rules mined in half the stores hold in the other half 77\% of the time.
+
+\subsection{RQ4: timing ranks households, not days; sequence adds nothing}
+Only 4\% of household--category histories have a regular cycle, covering 6\% of purchase volume, but among histories long enough to judge, 12\% are regular against 8\% when the same purchases are placed on the household's random trips. Regular categories are household goods: detergents, deodorants, cat litter. Table~\ref{tab:rq4} shows the timing models. The hazard models rank who will rebuy first far better than the median-gap rule, which does worse than chance because many ``overdue'' households have quietly stopped buying. For choosing the exact reminder day, no model beats the simple rule. The consumption-rate feature had no effect: households that bought the largest pack rebought after a median 19 days, the same as those that bought the smallest. On Instacart, timing again predicts who reorders (AUC 0.70 against 0.65 for frequency alone).
+
+\begin{table}[t]
+\caption{RQ4, repurchase timing on 62,374 test histories.}\label{tab:rq4}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & C-index & Int.\ Brier & Within 7 days\\
+\midrule
+Median gap (baseline) & 0.48 & 0.40 & 32\%\\
+Hazard, logistic & 0.66 & 0.19 & 28\%\\
+Hazard, LightGBM & 0.66 & 0.19 & 30\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For next-trip prediction, adding the Markov term to household taste changes Recall@10 by $-0.3$ points overall and $+0.3$ points on new categories, while the sequence-only model is far worse (30.6\% against 39.7\%). Cross-visit co-purchase is taste, not sequence, so we do not route any pair to a ``next-trip'' nudge. NMF finds stable shopping missions (matched profile cosine above 0.97 across refits), useful for describing households but not better at prediction.
+
+\subsection{The routed table}
+Figure~\ref{fig:route} shows the final deliverable. 1,835 pairs earn a bundle slot, 762 of them across departments, and 81\% still beat chance in October--December, against 56\% for the same number of top pairs by co-occurrence. 73 categories, led by cat litter, dishwasher and laundry detergents, are routed to timed reminders. The remaining 21,551 frequent pairs are left alone, mostly (18,875) because they are within chance; only 6\% of them beat chance in the held-out quarter.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig17_routing.png}
+\caption{The routed table. Left: every frequent pair by evidence and strength, with bundle pairs highlighted. Right: share of each route still above chance in the held-out quarter.}
+\label{fig:route}
+\end{figure*}
+
+% =====================================================================================
+\section{Discussion}
+\textbf{What the results mean.} The project's claim holds at each step. The usual ranking is mostly popularity (RQ1); once popularity is removed, association does find categories a household will add for the first time (RQ2), across two retailers and two channels; the weak associations can be filtered out in advance (RQ3); and a separate, small set of categories behaves like a schedule and is better served by a reminder sent to the households most likely to be due (RQ4). Combining these gives a table that makes ``leave it alone'' an explicit output for most frequent pairs.
+
+\textbf{Errors and subgroups.}\label{sec:errors} Cross-sell is hardest in small baskets: C3 finds the new category 20.8\% of the time in two-category baskets and 33.8\% with ten or more. Light and heavy shoppers get similar cross-sell recall (31--32\% for C3), so the hybrid does not need a long history to suggest something new. C3's worst misses are Christmas seasonal goods, liquor and foil trays, which nothing else in the basket predicts. Substitutes (similar categories that co-occur less than chance) make up under 1\% of C2 and C3 lists. Across income bands, household sizes and presence of children, C3's cross-sell recall stays within 28.6--31.3\%; the 801 households with demographics are small and non-random, so this shows no large gap rather than fairness. SHAP values \cite{lundberg2017} show C3 relying on household frequency first, then EBGM, days since last purchase and rule confidence; promotion share adds little. Removing the 603 coupon baskets leaves pair strength almost unchanged (Spearman 0.98).
+
+\textbf{Practical implications.} For a category manager, the routed table is a ready shortlist of 1,835 pairs, ordered by evidence. For CRM, the two jobs need two models: a hazard model to choose \emph{who} gets a replenishment reminder and the household's median gap to choose \emph{when}. For a team building a recommender, a transparent null-calibrated model (C2) recovers most of the hybrid's cross-sell gain (29.9\% against 31.5\%) and is easy to explain.
+
+\textbf{What cannot be concluded.} An offline hit is not extra sales. The incremental-hit check discounts predictable purchases but is not a causal estimate. We tested one actionability question observationally: when a lead category was promoted, its predicted partner did not rise more than a matched control (difference $-0.08$, 95\% interval $-0.23$ to $0.06$, 138 pairs in 112 stores). Even a category's own promotion lifted its basket share by only about 3\%, so this test has little power and neither confirms nor rules out that bundles change behaviour.
+
+% =====================================================================================
+\section{Limitations and Future Work}
+\textbf{Limitations.} (1) No dataset records what happens after a recommendation, so all results measure recommendation quality, not persuasion. (2) \CJ is one retailer's frequent shoppers over one year; Instacart replicates RQ2 and RQ4 at aisle level but is also one retailer. (3) Categories, not products: a category-level bundle may hide which brands actually pair. (4) The test quarter includes the holidays, which partly explains the seasonal misses. (5) The original plan proposed cross-visit sequential rules; our exploration showed next-visit links do not beat a within-household shuffle, so that analysis became the sequence-versus-taste test. (6) Demographics are available for a third of households, limiting subgroup analysis.
+
+\textbf{Future work.} A randomised or quasi-experimental test of the routed bundles is the natural next step, for example an A/B test of bundle slots against co-occurrence slots. Rolling-origin evaluation over several years, the hybrid on Instacart without retailer-specific features, product-level routing and a recipe-ingredient prior for cold-start complements would extend the results.
+
+% =====================================================================================
+\section{Conclusion}
+\textbf{RQ1:} lift is the wrong default; it gets the direction of 60\% of positive pairs wrong half a year later, while shrunk, chance-calibrated measures cut that to 17--19\%. \textbf{RQ2:} on categories new to a household, association-based recommenders beat popularity by 7 to 11 points of Recall@10 on \CJ and by about 6 on Instacart, and a transparent null-calibrated model gets most of the way. \textbf{RQ3:} fragile rules are predictable from thin evidence (PR-AUC 0.61 against 0.24). \textbf{RQ4:} timing identifies who is due for a reminder but not the exact day, and trip order adds nothing beyond taste. Together these give a routed table whose bundle pairs hold up 81\% of the time on held-out data, against 56\% for the usual co-occurrence ranking. Spending scarce recommendation slots on that table, and leaving popularity co-occurrence alone, is the project's practical recommendation.
+
+\begin{acks}
+We thank the CSCI 5502 instructor and course assistants for feedback across the milestones, and 84.51\textdegree, Instacart, dunnhumby and the arules authors for making their data public. Code and documentation: \url{https://github.com/bhav06-10/Beyond-Bought-Together-Actionable-Cross-sell-vs.-Popularity-in-Grocery-Baskets}. Project website: \url{https://bhav06-10.github.io/Beyond-Bought-Together-Actionable-Cross-sell-vs.-Popularity-in-Grocery-Baskets/}.
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\appendix
+\section{Reproducing the results}
+The repository runs end to end with \texttt{make all} (Python 3.13, pinned in \texttt{requirements.txt}; seeds and grids in \texttt{config.yaml}). \texttt{make m2} downloads and checks the data, cleans it and runs the audit and exploration (Figures~\ref{fig:prov}--\ref{fig:pop}); \texttt{make m3} runs steps 1--18 in \texttt{src/m3/}, writing every table to \texttt{reports/tables/} and every headline number to \texttt{reports/numbers.json}. Table~\ref{tab:repro} maps the report's results to scripts.
+
+\begin{table}[h]
+\caption{Which script produces each result.}\label{tab:repro}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Result & Script\\
+\midrule
+Figure~\ref{fig:prov}, audit & \texttt{src/audit.py}\\
+Figure~\ref{fig:pop}, chance baseline & \texttt{src/pairs.py}\\
+Table~\ref{tab:rq1}, Figure~\ref{fig:rq1} & \texttt{step09\_rq1\_measures.py}\\
+Table~\ref{tab:rq2}, Figure~\ref{fig:rq2} & \texttt{step04}--\texttt{step07}\\
+Placebo, arules CV & \texttt{step08\_crosscheck.py}\\
+Figure~\ref{fig:ext} & \texttt{step15\_external.py}\\
+Figure~\ref{fig:rob} & \texttt{step18\_robustness.py}\\
+RQ3 (fragile rules) & \texttt{step10\_rq5\_reliability.py}\\
+Table~\ref{tab:rq4}, sequence & \texttt{step12}, \texttt{step13}\\
+Errors, subgroups & \texttt{step14\_errors.py}\\
+Figure~\ref{fig:route} & \texttt{step16\_routing.py}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

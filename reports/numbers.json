@@ -1650,5 +1650,291 @@
         "recall_crosssell": 0.27667602120361706
       }
     }
+  },
+  "m3_m4_robustness": {
+    "shrinkage_baskets": 5.0,
+    "mean_p0_repeat": 0.17147150799621505,
+    "mean_p0_explore": 0.009405001773738446,
+    "incremental": {
+      "B0 popularity": {
+        "open | Recall@10": 0.2885977917440039,
+        "open | incremental Recall@10": 0.2120348295048715,
+        "open | incremental lo": 0.2092240330959163,
+        "open | incremental hi": 0.21547010493481972,
+        "open | incremental share of hits": 0.7347070406309749,
+        "cross-sell | Recall@10": 0.2082943560960399,
+        "cross-sell | incremental Recall@10": 0.20578639328943332,
+        "cross-sell | incremental lo": 0.19980156487896583,
+        "cross-sell | incremental hi": 0.21161635416944896
+      },
+      "B1 household frequency": {
+        "open | Recall@10": 0.3893146936302067,
+        "open | incremental Recall@10": 0.27731278031788936,
+        "open | incremental lo": 0.27378467309481386,
+        "open | incremental hi": 0.28101577771644165,
+        "open | incremental share of hits": 0.7123100793655038,
+        "cross-sell | Recall@10": 0.2082943560960399,
+        "cross-sell | incremental Recall@10": 0.20578639328943332,
+        "cross-sell | incremental lo": 0.19980156487896583,
+        "cross-sell | incremental hi": 0.21161635416944896
+      },
+      "C1 association rules": {
+        "open | Recall@10": 0.3354269968252032,
+        "open | incremental Recall@10": 0.25405374074867043,
+        "open | incremental lo": 0.25080259876269434,
+        "open | incremental hi": 0.2575326597984018,
+        "open | incremental share of hits": 0.7574039750922679,
+        "cross-sell | Recall@10": 0.2766448394137824,
+        "cross-sell | incremental Recall@10": 0.27376359925662946,
+        "cross-sell | incremental lo": 0.2669661768296811,
+        "cross-sell | incremental hi": 0.2804125574698879
+      },
+      "C2 null-calibrated naive Bayes": {
+        "open | Recall@10": 0.2812991893406103,
+        "open | incremental Recall@10": 0.22416012874631636,
+        "open | incremental lo": 0.2209836815599711,
+        "open | incremental hi": 0.2273256916654054,
+        "open | incremental share of hits": 0.7968744214008121,
+        "cross-sell | Recall@10": 0.2989086373557842,
+        "cross-sell | incremental Recall@10": 0.29627687910719425,
+        "cross-sell | incremental lo": 0.2890487148292282,
+        "cross-sell | incremental hi": 0.30281503851492675
+      },
+      "C3 learning-to-rank hybrid": {
+        "open | Recall@10": 0.4300725286703585,
+        "open | incremental Recall@10": 0.3180041778495914,
+        "open | incremental lo": 0.31436473378245655,
+        "open | incremental hi": 0.32187224934723446,
+        "open | incremental share of hits": 0.7394198807181541,
+        "cross-sell | Recall@10": 0.3148425319613346,
+        "cross-sell | incremental Recall@10": 0.3119128750997811,
+        "cross-sell | incremental lo": 0.3045393402232642,
+        "cross-sell | incremental hi": 0.31827582378162034
+      }
+    },
+    "pairwise": [
+      {
+        "segment": "open",
+        "model": "C3 learning-to-rank hybrid",
+        "versus": "B1 household frequency",
+        "diff": 0.04069139753170224,
+        "lo": 0.038514038906056945,
+        "hi": 0.0430591128924367,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "open",
+        "model": "C3 learning-to-rank hybrid",
+        "versus": "B0 popularity",
+        "diff": 0.10596934834472016,
+        "lo": 0.10299963402572161,
+        "hi": 0.10910523640568773,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "open",
+        "model": "B1 household frequency",
+        "versus": "B0 popularity",
+        "diff": 0.06527795081301795,
+        "lo": 0.06175287360630798,
+        "hi": 0.06883621908708062,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "open",
+        "model": "C2 null-calibrated naive Bayes",
+        "versus": "C1 association rules",
+        "diff": -0.029893612002354304,
+        "lo": -0.032434295054885584,
+        "hi": -0.027498101804187384,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "open",
+        "model": "C1 association rules",
+        "versus": "B0 popularity",
+        "diff": 0.042018911243799154,
+        "lo": 0.04012544746966179,
+        "hi": 0.043830752413469856,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "cross-sell",
+        "model": "C3 learning-to-rank hybrid",
+        "versus": "B1 household frequency",
+        "diff": 0.10612648181034683,
+        "lo": 0.09946965833009264,
+        "hi": 0.11270234966549865,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "cross-sell",
+        "model": "C3 learning-to-rank hybrid",
+        "versus": "B0 popularity",
+        "diff": 0.10612648181034683,
+        "lo": 0.09946965833009264,
+        "hi": 0.11270234966549865,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "cross-sell",
+        "model": "B1 household frequency",
+        "versus": "B0 popularity",
+        "diff": 0.0,
+        "lo": 0.0,
+        "hi": 0.0,
+        "p": 2.0,
+        "p_holm": 1.0
+      },
+      {
+        "segment": "cross-sell",
+        "model": "C2 null-calibrated naive Bayes",
+        "versus": "C1 association rules",
+        "diff": 0.02251327985056467,
+        "lo": 0.01704163051696692,
+        "hi": 0.027356005557147255,
+        "p": 0.001,
+        "p_holm": 0.01
+      },
+      {
+        "segment": "cross-sell",
+        "model": "C1 association rules",
+        "versus": "B0 popularity",
+        "diff": 0.06797720596719606,
+        "lo": 0.0626441935141305,
+        "hi": 0.07317577829117113,
+        "p": 0.001,
+        "p_holm": 0.01
+      }
+    ],
+    "monthly": [
+      {
+        "month": "October",
+        "model": "B0 popularity",
+        "queries": 9280,
+        "recall": 0.21788793103448276,
+        "lo": 0.20812081247724154,
+        "hi": 0.22799642924112792
+      },
+      {
+        "month": "October",
+        "model": "B1 household frequency",
+        "queries": 9280,
+        "recall": 0.21788793103448276,
+        "lo": 0.20812081247724154,
+        "hi": 0.22799642924112792
+      },
+      {
+        "month": "October",
+        "model": "C1 association rules",
+        "queries": 9280,
+        "recall": 0.2867456896551724,
+        "lo": 0.2750563131092569,
+        "hi": 0.29863250526712676
+      },
+      {
+        "month": "October",
+        "model": "C2 null-calibrated naive Bayes",
+        "queries": 9280,
+        "recall": 0.3095905172413793,
+        "lo": 0.2976394450669234,
+        "hi": 0.3213292981904297
+      },
+      {
+        "month": "October",
+        "model": "C3 learning-to-rank hybrid",
+        "queries": 9280,
+        "recall": 0.32198275862068965,
+        "lo": 0.30985118770341574,
+        "hi": 0.33415353271948434
+      },
+      {
+        "month": "November",
+        "model": "B0 popularity",
+        "queries": 10817,
+        "recall": 0.19987057409632986,
+        "lo": 0.1916553865280552,
+        "hi": 0.20885473077940528
+      },
+      {
+        "month": "November",
+        "model": "B1 household frequency",
+        "queries": 10817,
+        "recall": 0.19987057409632986,
+        "lo": 0.1916553865280552,
+        "hi": 0.20885473077940528
+      },
+      {
+        "month": "November",
+        "model": "C1 association rules",
+        "queries": 10817,
+        "recall": 0.2728113155218637,
+        "lo": 0.2633074972142366,
+        "hi": 0.2834185797627197
+      },
+      {
+        "month": "November",
+        "model": "C2 null-calibrated naive Bayes",
+        "queries": 10817,
+        "recall": 0.2975871313672922,
+        "lo": 0.28684606750908487,
+        "hi": 0.308093435681354
+      },
+      {
+        "month": "November",
+        "model": "C3 learning-to-rank hybrid",
+        "queries": 10817,
+        "recall": 0.31468984006656187,
+        "lo": 0.30362583734613807,
+        "hi": 0.3256802903651416
+      },
+      {
+        "month": "December",
+        "model": "B0 popularity",
+        "queries": 11884,
+        "recall": 0.20918882531134297,
+        "lo": 0.2010840172774956,
+        "hi": 0.2176377784123358
+      },
+      {
+        "month": "December",
+        "model": "B1 household frequency",
+        "queries": 11884,
+        "recall": 0.20918882531134297,
+        "lo": 0.2010840172774956,
+        "hi": 0.2176377784123358
+      },
+      {
+        "month": "December",
+        "model": "C1 association rules",
+        "queries": 11884,
+        "recall": 0.2728037697744867,
+        "lo": 0.2623280974209851,
+        "hi": 0.2826215480903778
+      },
+      {
+        "month": "December",
+        "model": "C2 null-calibrated naive Bayes",
+        "queries": 11884,
+        "recall": 0.2923258162234938,
+        "lo": 0.28303963532352305,
+        "hi": 0.3019577862447669
+      },
+      {
+        "month": "December",
+        "model": "C3 learning-to-rank hybrid",
+        "queries": 11884,
+        "recall": 0.30982834062605186,
+        "lo": 0.2997802539298159,
+        "hi": 0.32064953290766274
+      }
+    ]
   }
 }
